@@ -3,7 +3,7 @@ import app.service.atlas as atlas
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Atlas AI — Pipeline RAG com TF-IDF do zero.",
+        description="Atlas AI — Pipeline RAG com Gemini API e PostgreSQL.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
     Exemplos de uso:

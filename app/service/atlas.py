@@ -11,7 +11,6 @@ def build_index(pdf_path: str) -> tuple[list[dict], EmbeddingGenerator]:
     chunks = create_chunks(document)
 
     embedding_generator = EmbeddingGenerator()
-    embedding_generator.fit(chunks)
 
     texts = [chunk["content"] for chunk in chunks]
 
@@ -68,7 +67,6 @@ def atlas_service(path: str, query: str, top_k: int = 3) -> str:
         print("Carregando chunks do PostgreSQL...")
         embedded_chunks = repository.get_all_chunks()
         generator = EmbeddingGenerator()
-        generator.fit(embedded_chunks)
     print(f"\nChunks indexados: {len(embedded_chunks)}")
 
     print(f'\nBuscando: "{query}"')

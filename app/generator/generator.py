@@ -1,14 +1,21 @@
-from ollama import Client
+from dotenv import load_dotenv
+from google import genai
+
+load_dotenv()
+
 
 class Generator:
-    def __init__(self, model: str = "qwen2.5:7b", host: str = "http://localhost:11434") -> None:
-        self._client = Client(host=host)
+    """Gera respostas em linguagem natural usando a API do Gemini."""
+
+    def __init__(self, model: str = "gemini-helium") -> None:
+        self._client = genai.Client()
         self._model = model
 
-    def generate(self, prompt: str,) -> str:
-        response = self._client.generate(
+    def generate(self, prompt: str) -> str:
+        """Envia o prompt ao modelo Gemini e retorna o texto gerado."""
+        interaction = self._client.interactions.create(
             model=self._model,
-            prompt=prompt,
+            input=prompt,
+            store=False,
         )
-
-        return response["response"]
+        return interaction.output_text or ""
