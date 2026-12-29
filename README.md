@@ -1,6 +1,6 @@
 # Atlas AI 🌍🤖
 
-**Atlas AI** é um pipeline profissional de **Geração Recuperada por Contexto (RAG - Retrieval-Augmented Generation)** projetado para indexação, busca semântica e resposta a perguntas baseadas em documentos PDF. O sistema combina o poder de embeddings locais, armazenamento persistente em banco de dados relacional e grandes modelos de linguagem (LLMs) executados localmente.
+**Atlas AI** é um pipeline profissional de **Geração Recuperada por Contexto (RAG - Retrieval-Augmented Generation)** projetado para indexação, busca semântica e resposta a perguntas baseadas em documentos PDF. O sistema combina embeddings semânticos via **Gemini API**, armazenamento persistente em **PostgreSQL** e geração de respostas com modelos Gemini.
 
 ---
 
@@ -8,11 +8,11 @@
 
 - **Leitura & Limpeza de PDF:** Extração de texto altamente eficiente usando o `PyMuPDF` (`fitz`), seguida de uma sanitização inteligente que elimina ruídos e quebras de linha indesejadas.
 - **Chunking Dinâmico:** Divisão de texto em blocos (chunks) estruturados com sobreposição configurável (overlap) para preservar o contexto semântico entre fragmentos consecutivos.
-- **Embeddings Semânticos Locais:** Geração de vetores usando a API do **Ollama** com o modelo de alta performance `nomic-embed-text`.
+- **Embeddings Semânticos (Gemini):** Geração de vetores usando a **Gemini API** (`google-genai`) com o modelo `gemini-embedding-001`.
 - **Persistência Relacional:** Armazenamento robusto dos chunks e embeddings vetorizados em um banco de dados **PostgreSQL** utilizando o tipo `JSONB` para consultas futuras extremamente rápidas.
 - **Busca por Similaridade de Cosseno:** Algoritmo implementado nativamente para calcular a similaridade matemática entre a consulta do usuário e os blocos de texto armazenados.
 - **Prompt Engineering Contextual:** Estruturação avançada de prompts que restringem a resposta do modelo estritamente aos fatos fornecidos nos blocos recuperados.
-- **Geração Inteligente de Respostas:** Integração local via Ollama utilizando o modelo de linguagem `qwen2.5:7b` para respostas em linguagem natural altamente precisas.
+- **Geração Inteligente de Respostas:** Integração com a **Gemini API** utilizando o modelo `gemini-helium` para respostas em linguagem natural precisas.
 
 ---
 
@@ -27,19 +27,19 @@ flowchart TD
     C --> D{Existe no Banco?}
     
     subgraph Indexação
-        D -- Não/Primeira Execução --> E[Ollama Embeddings: nomic-embed-text]
+        D -- Não/Primeira Execução --> E[Gemini Embeddings: gemini-embedding-001]
         E --> F[(PostgreSQL: Tabela chunks)]
     end
 
     subgraph Recuperação & Geração
         D -- Sim/Carregar do Banco --> G[Chunks indexados no PostgreSQL]
-        H[Pergunta do Usuário] --> I[Ollama Embeddings: Gerar vetor da Pergunta]
+        H[Pergunta do Usuário] --> I[Gemini Embeddings: Gerar vetor da Pergunta]
         I --> J[Busca por Similaridade de Cosseno]
         G --> J
         J --> K[Top-K Fragmentos Mais Relevantes]
         K --> L[Construtor de Prompt com Contexto]
         H --> L
-        L --> M[LLM Ollama: qwen2.5:7b]
+        L --> M[Gemini LLM: gemini-helium]
         M --> N[Resposta Final do Assistente]
     end
 ```
@@ -52,8 +52,8 @@ flowchart TD
 atlas-ai/
 ├── app/
 │   ├── database/          # Conexão e scripts SQL do PostgreSQL
-│   ├── embeddings/        # Interface de geração de embeddings via Ollama
-│   ├── generator/         # Interface de geração de texto do LLM (Ollama)
+│   ├── embeddings/        # Interface de geração de embeddings via Gemini API
+│   ├── generator/         # Interface de geração de texto do LLM (Gemini API)
 │   ├── pdf/               # Módulos para leitura e sanitização de PDFs
 │   ├── prompts/           # Construtor e gerenciador de prompts
 │   ├── rag/               # Lógica de Chunking e algoritmo de Retrieval (Similaridade)
@@ -77,12 +77,7 @@ Para rodar o projeto localmente, você precisará de:
 
 1. **Python 3.10 ou superior**
 2. **PostgreSQL** instalado e ativo
-3. **Ollama** instalado e rodando em sua máquina:
-   - Certifique-se de baixar os modelos necessários executando:
-     ```bash
-     ollama pull nomic-embed-text
-     ollama pull qwen2.5:7b
-     ```
+3. **Chave de API do Gemini (`GEMINI_API_KEY`)** gerada no [Google AI Studio](https://aistudio.google.com/apikey)
 
 ---
 
@@ -115,6 +110,7 @@ DB_HOST=localhost
 DB_DATABASE=seu_banco_de_dados
 DB_USER=seu_usuario
 DB_PASSWORD=sua_senha
+GEMINI_API_KEY=sua_chave_gemini
 ```
 
 ### 3. Estruturar o Banco de Dados
@@ -156,6 +152,22 @@ python main.py data/pdfs/seu_documento.pdf "Explique a metodologia descrita na p
 
 ---
 
+## 🐳 Executando com Docker
+
+Você também pode subir o PostgreSQL (com criação automática da tabela `chunks`) e rodar o pipeline em containers usando Docker Compose:
+
+```bash
+# 1. Subir o banco de dados em segundo plano
+docker compose up -d db
+
+# 2. Executar uma pergunta (na primeira execução o PDF será indexado no banco do container)
+docker compose run --rm app data/pdfs/Rodrigo.pdf "Quem é Rodrigo?"
+```
+
+> O banco em container usa a porta `5433` no host para evitar conflito caso você já tenha um PostgreSQL local na porta `5432`.
+
+---
+
 ## 🧪 Testes Automatizados
 
 O projeto utiliza o framework `pytest` para testes unitários. Para rodar a suíte de testes de RAG e validação do pipeline:
@@ -169,7 +181,7 @@ PYTHONPATH=. .venv/bin/pytest
 ## 🛠️ Tecnologias Utilizadas
 
 - **[Python](https://www.python.org/):** Linguagem de programação principal.
-- **[Ollama](https://ollama.com/):** Engine para rodar LLMs e embeddings locais.
+- **[Google Gen AI SDK (`google-genai`)](https://ai.google.dev/):** SDK oficial da Gemini API para embeddings e geração de texto.
 - **[PyMuPDF (fitz)](https://pymupdf.readthedocs.io/):** Biblioteca para manipulação e extração veloz de texto em PDFs.
 - **[PostgreSQL](https://www.postgresql.org/):** Sistema de gerenciamento de banco de dados relacional.
 - **[psycopg2](https://www.psycopg.org/):** Adaptador de banco de dados PostgreSQL para Python.
