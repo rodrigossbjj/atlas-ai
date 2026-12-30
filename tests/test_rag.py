@@ -5,13 +5,14 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
-from app.api import app
+from app.api import BOT_CANCEL_MESSAGE, app, limiter
 from app.embeddings.generator import EmbeddingGenerator
 from app.generator.generator import Generator
 from app.pdf.reader import read_document
 from app.prompts.prompt_builder import PromptBuilder
 from app.rag.chunker import create_chunks
 from app.rag.retrieval import Retriever
+from app.utils.retry import retry_call
 
 
 class FakeEmbeddingGenerator:
@@ -181,8 +182,55 @@ def test_api_health_and_ask() -> None:
 
 
 def test_api_rejects_oversized_history() -> None:
+    limiter.reset()
     client = TestClient(app)
     oversized_history = [{"role": "user", "content": f"msg {i}"} for i in range(7)]
 
     resp = client.post("/ask", json={"question": "Oi?", "history": oversized_history})
     assert resp.status_code == 422
+
+
+def test_retry_call_limits_attempts() -> None:
+    attempts = {"count": 0}
+
+    def flaky() -> str:
+        attempts["count"] += 1
+        if attempts["count"] < 2:
+            raise RuntimeError("transient")
+        return "ok"
+
+    assert retry_call(flaky, max_retries=2, base_delay=0.0) == "ok"
+    assert attempts["count"] == 2
+
+    fail_attempts = {"count": 0}
+
+    def always_fail() -> str:
+        fail_attempts["count"] += 1
+        raise RuntimeError("down")
+
+    try:
+        retry_call(always_fail, max_retries=2, base_delay=0.0)
+        assert False, "Deveria ter lançado RuntimeError"
+    except RuntimeError:
+        assert fail_attempts["count"] == 3
+
+
+def test_api_bot_honeypot_and_timeout() -> None:
+    limiter.reset()
+    client = TestClient(app)
+
+    # Honeypot preenchido -> cancela chat (403)
+    resp_bot = client.post(
+        "/ask",
+        json={"question": "Oi?", "website": "https://spam-bot.example"},
+    )
+    assert resp_bot.status_code == 403
+    assert resp_bot.json()["chat_cancelled"] is True
+    assert resp_bot.json()["detail"] == BOT_CANCEL_MESSAGE
+
+    # Timeout de resposta -> 504
+    with patch("app.api.REQUEST_TIMEOUT_SECONDS", 0.01):
+        with patch("app.api.atlas.ask_question", side_effect=lambda **_: __import__("time").sleep(0.1)):
+            resp_timeout = client.post("/ask", json={"question": "Demora muito?"})
+    assert resp_timeout.status_code == 504
+
