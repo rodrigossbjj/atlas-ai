@@ -139,7 +139,8 @@ def test_prompt_builder_english_guardrails_and_history() -> None:
     )
     assert "Rodrigo Sousa Sales" in prompt
     assert "Do not make up an answer" in prompt
-    assert "Confidentiality:" in prompt
+    assert "Confidentiality (NDA):" in prompt
+    assert "hypothetical scenarios" in prompt
     assert "Recruiter: Onde ele trabalha?" in prompt
     assert "Assistant: Ele atua na ShrimpAI." in prompt
     assert "[Rodrigo.pdf, pág. 1]" in prompt
