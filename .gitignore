@@ -10,6 +10,10 @@ __pycache__/
 data/pdfs/*
 !data/pdfs/.gitkeep
 
+
+data/docs/*
+!data/docs/.gitkeep
+
 data/chunks/*
 !data/chunks/.gitkeep
 
