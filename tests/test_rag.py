@@ -2,8 +2,12 @@ import math
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from fastapi.testclient import TestClient
+
+from app.api import app
 from app.embeddings.generator import EmbeddingGenerator
 from app.generator.generator import Generator
+from app.prompts.prompt_builder import PromptBuilder
 from app.rag.retrieval import Retriever
 
 
@@ -94,3 +98,65 @@ def test_gemini_text_generator() -> None:
         input="Explique o documento",
         store=False,
     )
+
+
+def test_prompt_builder_persona_and_history() -> None:
+    builder = PromptBuilder()
+    history = [
+        {"role": "user", "content": "Onde ele trabalha?"},
+        {"role": "assistant", "content": "Ele atua na ShrimpAI."},
+    ]
+
+    prompt = builder.build(
+        question="E qual stack ele usa lá?",
+        context="[Rodrigo.pdf, pág. 1]\nAtua com Java Spring Boot e React.",
+        history=history,
+    )
+    assert "Rodrigo Sousa Sales" in prompt
+    assert "Recrutador: Onde ele trabalha?" in prompt
+    assert "Assistente: Ele atua na ShrimpAI." in prompt
+    assert "[Rodrigo.pdf, pág. 1]" in prompt
+
+    rewrite_prompt = builder.build_rewrite_prompt("E qual stack ele usa lá?", history)
+    assert "Pergunta reescrita:" in rewrite_prompt
+    assert "Recrutador: Onde ele trabalha?" in rewrite_prompt
+
+
+def test_api_health_and_ask() -> None:
+    client = TestClient(app)
+
+    with patch("app.api.Repository") as mock_repo_cls:
+        mock_repo_cls.return_value.count.return_value = 2
+        resp = client.get("/health")
+
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "ok", "indexed_chunks": 2}
+
+    with patch(
+        "app.api.atlas.ask_question",
+        return_value={
+            "answer": "Rodrigo atua na ShrimpAI [Rodrigo.pdf, pág. 1].",
+            "sources": [{"source": "Rodrigo.pdf", "page": 1, "score": 0.91}],
+        },
+    ) as mock_ask:
+        resp = client.post(
+            "/ask",
+            json={
+                "question": "Onde ele trabalha?",
+                "top_k": 3,
+                "history": [{"role": "user", "content": "Quem é Rodrigo?"}],
+            },
+        )
+
+    assert resp.status_code == 200
+    assert resp.json()["answer"].startswith("Rodrigo atua na ShrimpAI")
+    assert len(resp.json()["sources"]) == 1
+    mock_ask.assert_called_once()
+
+
+def test_api_rejects_oversized_history() -> None:
+    client = TestClient(app)
+    oversized_history = [{"role": "user", "content": f"msg {i}"} for i in range(7)]
+
+    resp = client.post("/ask", json={"question": "Oi?", "history": oversized_history})
+    assert resp.status_code == 422
