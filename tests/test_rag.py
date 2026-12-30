@@ -1,4 +1,5 @@
 import math
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -7,7 +8,9 @@ from fastapi.testclient import TestClient
 from app.api import app
 from app.embeddings.generator import EmbeddingGenerator
 from app.generator.generator import Generator
+from app.pdf.reader import read_document
 from app.prompts.prompt_builder import PromptBuilder
+from app.rag.chunker import create_chunks
 from app.rag.retrieval import Retriever
 
 
@@ -34,9 +37,9 @@ def test_cosine_similarity() -> None:
 def test_retriever_search() -> None:
     fake_generator = FakeEmbeddingGenerator()
     chunks = [
-        {"chunk_id": 1, "page": 1, "source": "doc.pdf", "content": "o gato comeu o peixe"},
-        {"chunk_id": 2, "page": 1, "source": "doc.pdf", "content": "o cachorro roeu o osso"},
-        {"chunk_id": 3, "page": 2, "source": "doc.pdf", "content": "o gato de botas correu"},
+        {"chunk_id": "doc.pdf:1", "page": 1, "source": "doc.pdf", "content": "o gato comeu o peixe"},
+        {"chunk_id": "doc.pdf:2", "page": 1, "source": "doc.pdf", "content": "o cachorro roeu o osso"},
+        {"chunk_id": "doc.pdf:3", "page": 2, "source": "doc.pdf", "content": "o gato de botas correu"},
     ]
 
     embedded_chunks = []
@@ -49,8 +52,8 @@ def test_retriever_search() -> None:
     results = retriever.search("gato", embedded_chunks, top_k=2)
 
     assert len(results) == 2
-    assert results[0]["chunk_id"] in [1, 3]
-    assert results[1]["chunk_id"] in [1, 3]
+    assert results[0]["chunk_id"] in ["doc.pdf:1", "doc.pdf:3"]
+    assert results[1]["chunk_id"] in ["doc.pdf:1", "doc.pdf:3"]
     assert results[0]["score"] > 0.0
 
     for res in results:
@@ -60,6 +63,27 @@ def test_retriever_search() -> None:
         assert "content" in res
         assert "score" in res
         assert "embedding" not in res
+
+
+def test_chunker_uses_unique_prefixed_ids() -> None:
+    doc = {
+        "filename": "projetos.txt",
+        "pages": [{"page": 1, "content": "palavra " * 350}],
+    }
+    chunks = create_chunks(doc)
+    assert len(chunks) == 2
+    assert chunks[0]["chunk_id"] == "projetos.txt:1"
+    assert chunks[1]["chunk_id"] == "projetos.txt:2"
+
+
+def test_read_text_document(tmp_path: Path) -> None:
+    sample = tmp_path / "notas.txt"
+    sample.write_text("Projeto Energy Guard\nStack Java e Flutter.", encoding="utf-8")
+
+    doc = read_document(str(sample))
+    assert doc["filename"] == "notas.txt"
+    assert doc["total_pages"] == 1
+    assert "Energy Guard" in doc["pages"][0]["content"]
 
 
 def test_gemini_embedding_generator() -> None:
@@ -100,7 +124,7 @@ def test_gemini_text_generator() -> None:
     )
 
 
-def test_prompt_builder_persona_and_history() -> None:
+def test_prompt_builder_english_guardrails_and_history() -> None:
     builder = PromptBuilder()
     history = [
         {"role": "user", "content": "Onde ele trabalha?"},
@@ -113,13 +137,15 @@ def test_prompt_builder_persona_and_history() -> None:
         history=history,
     )
     assert "Rodrigo Sousa Sales" in prompt
-    assert "Recrutador: Onde ele trabalha?" in prompt
-    assert "Assistente: Ele atua na ShrimpAI." in prompt
+    assert "Do not make up an answer" in prompt
+    assert "Confidentiality:" in prompt
+    assert "Recruiter: Onde ele trabalha?" in prompt
+    assert "Assistant: Ele atua na ShrimpAI." in prompt
     assert "[Rodrigo.pdf, pág. 1]" in prompt
 
     rewrite_prompt = builder.build_rewrite_prompt("E qual stack ele usa lá?", history)
-    assert "Pergunta reescrita:" in rewrite_prompt
-    assert "Recrutador: Onde ele trabalha?" in rewrite_prompt
+    assert "Rewritten query:" in rewrite_prompt
+    assert "Recruiter: Onde ele trabalha?" in rewrite_prompt
 
 
 def test_api_health_and_ask() -> None:
