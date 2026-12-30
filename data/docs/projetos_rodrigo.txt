@@ -1,0 +1,64 @@
+Portfólio de Projetos e Experiências Técnicas — Rodrigo Sousa Sales
+
+=== PROJETOS PÚBLICOS, PESSOAIS E ACADÊMICOS ===
+
+1. Atlas AI (atlas-ai)
+- Tipo: Projeto pessoal de portfólio / Inteligência Artificial.
+- Descrição: Pipeline profissional de RAG (Retrieval-Augmented Generation) desenvolvido em Python para responder perguntas de recrutadores e visitantes sobre o perfil profissional e projetos de Rodrigo Sousa Sales.
+- Arquitetura e Tecnologias: Python 3.12+, FastAPI (API REST stateless com janela de histórico recente e query rewriting), Google Gen AI SDK (`google-genai` com `gemini-embedding-001` e `gemini-helium`), PostgreSQL para persistência de chunks e embeddings, PyMuPDF para leitura de documentos, Docker, Docker Compose, Pytest e CI com GitHub Actions.
+
+2. Energy Guard (energy-guard)
+- Tipo: Projeto acadêmico de IoT ponta a ponta (IFCE — Disciplina de Microcontroladores).
+- Descrição: Plataforma IoT para monitoramento de ocupação, detecção de ociosidade e prevenção remota de desperdício energético em salas climatizadas (ar-condicionado ligado sem ocupação humana).
+- Arquitetura em 3 Camadas:
+  - Borda (ESP32): Firmware em C (ESP-IDF, FreeRTOS, NimBLE) com sensores DHT22 e PIR HC-SR501, cronometragem de ausência e provisionamento Wi-Fi via Bluetooth Low Energy (BLE).
+  - Backend: Java 21 + Spring Boot 3.3.4, PostgreSQL 16, Spring Data JPA e notificações push via Firebase Cloud Messaging (FCM).
+  - Mobile: Aplicativo em Flutter (Dart) com dashboard em tempo real e assistente de provisionamento BLE.
+
+3. EventIF (if-campus-connect)
+- Tipo: Projeto acadêmico (IFCE — Tópicos em Java para a Web).
+- Descrição: Sistema web monolítico server-side para divulgação de eventos acadêmicos, inscrições em atividades, controle de presença e emissão de certificados do IFCE.
+- Tecnologias: Java 21, Spring Boot 3.3.4, Spring Web MVC, Thymeleaf, Spring Data JPA, Spring Security 6, Bean Validation, PostgreSQL 16, Flyway e testes com H2 em memória, Docker e Docker Compose.
+
+4. Evaluation of CNN Architectures and Optimizers (evaluation-of-CNN-architectures-and-optimizers)
+- Tipo: Pesquisa aplicada / Visão Computacional e Deep Learning.
+- Descrição: Reprodução e análise experimental do artigo científico "Preprocessing and Optimizer Impact on Image-Based Autoimmune Disease Diagnosis", avaliando o impacto de técnicas de pré-processamento de imagens (contraste, equalização) e otimizadores (SGD, Adam) em arquiteturas CNN (VGG-16, SqueezeNet, Inception V3, ResNet-50) aplicadas ao dataset médico HEp-2.
+- Tecnologias: Python, Deep Learning / CNNs, notebooks de treino e análise, scripts de avaliação e métricas.
+
+5. Simulador de Cargas de Trabalho em Nuvem (cloud-vm-workload-simulator)
+- Tipo: Projeto acadêmico (Sistemas Operacionais — IFCE).
+- Descrição: Simulador em Python que analisa o impacto da quantidade de Máquinas Virtuais (VMs) alocadas no tempo de execução de cargas de trabalho em nuvem, comparando as políticas de escalonamento Round Robin e Menor Fila (Least Loaded), com suíte de testes automatizados.
+- Tecnologias: Python 3, Pytest.
+
+6. Simulador de Alocação Contígua (contiguous-allocation-simulator)
+- Tipo: Projeto acadêmico em equipe (Sistemas Operacionais — IFCE Campus Maracanaú).
+- Descrição: Simulador interativo em terminal para demonstrar alocação contígua de blocos em sistemas de arquivos e fragmentação externa. Rodrigo atuou na definição da arquitetura e implementação dos modelos centrais (Disk, File) e do alocador contíguo com estratégia First-Fit.
+- Tecnologias: Python 3, testes automatizados.
+
+7. Produtos API e Produtos App (produtosapi / produtos-app-angular)
+- Tipo: Projeto de estudo full-stack.
+- Descrição: Aplicação full-stack de gerenciamento de produtos composta por uma API REST em Java com Spring Boot (produtosapi) e um frontend standalone em Angular com integração HTTP e containerização Docker (produtos-app-angular).
+- Tecnologias: Java, Spring Boot, Angular, TypeScript, Docker.
+
+8. Desafios de Algoritmos e Estruturas de Dados (LetCode)
+- Tipo: Prática contínua de algoritmos.
+- Descrição: Resolução de problemas clássicos de entrevistas técnicas e estruturas de dados em Python (como Two Sum, intervalos e sequências).
+- Tecnologias: Python.
+
+9. GameKube (gamekube)
+- Tipo: Projeto full-stack com infraestrutura cloud-native.
+- Descrição: Aplicação full-stack completa estruturada com backend Java, frontend moderno em Next.js com comunicação em tempo real via WebSockets/STOMP e infraestrutura containerizada e orquestrada em Kubernetes.
+- Arquitetura e Tecnologias:
+  - Backend: Java 25, Spring Boot, Spring Data JPA, PostgreSQL, Flyway, Redis, Spring Security / OAuth2 Resource Server e testes arquiteturais com ArchUnit.
+  - Frontend: Next.js 16, React 19, TypeScript, Tailwind CSS, shadcn/Radix UI, STOMP/WebSockets, Zod e testes E2E com Playwright (gerenciado com Bun).
+  - Infraestrutura: Docker, Kubernetes (Kind + Helm) e autenticação com Keycloak.
+
+=== EXPERIÊNCIAS PROFISSIONAIS E PROJETOS SOB SIGILO (NDA) ===
+
+Aviso importante sobre confidencialidade:
+Os projetos ShrimpAI (repositórios shrimp, shrimpai-mobile e módulos relacionados), PDC (Plataforma de Desenvolvimento / automação) e SAC-ETICE são experiências profissionais e institucionais sujeitas a sigilo e confidencialidade.
+Por questões éticas e contratuais (NDA), Rodrigo não divulga código-fonte proprietário, regras de negócio internas, endpoints, dados de clientes ou detalhes técnicos confidenciais desses sistemas.
+O que pode ser compartilhado publicamente em alto nível:
+- ShrimpAI (desde 2026): Atuação como Desenvolvedor de Software no desenvolvimento de aplicações web e mobile, backend/APIs com Java Spring Boot, interfaces e soluções envolvendo visão computacional e análise de imagens. Detalhes internos da implementação são confidenciais.
+- PDC e SAC-ETICE: Projetos ligados à experiência profissional/institucional de desenvolvimento de software e automação de sistemas, cujos detalhes de implementação, código e regras internas são confidenciais e não podem ser expostos.
+
