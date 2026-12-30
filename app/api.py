@@ -1,28 +1,60 @@
+import asyncio
 import os
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 from app.repositories import Repository
 from app.service import atlas
 
-cors_origins_env = os.getenv("CORS_ORIGINS", "*")
-allow_origins = [origin.strip() for origin in cors_origins_env.split(",") if origin.strip()]
+DEFAULT_CORS_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000"
+RATE_LIMIT_ASK = os.getenv("RATE_LIMIT_ASK", "10/minute")
+REQUEST_TIMEOUT_SECONDS = float(os.getenv("REQUEST_TIMEOUT_SECONDS", "30"))
+
+BOT_CANCEL_MESSAGE = (
+    "Atividade automatizada ou excesso de requisições detectado. "
+    "O chat foi encerrado por segurança. Tente novamente mais tarde."
+)
+
+cors_origins_env = os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)
+allow_origins = [
+    origin.strip()
+    for origin in cors_origins_env.split(",")
+    if origin.strip() and origin.strip() != "*"
+]
+if not allow_origins:
+    allow_origins = DEFAULT_CORS_ORIGINS.split(",")
+
+limiter = Limiter(key_func=get_remote_address)
 
 app = FastAPI(
     title="Atlas AI",
     description="Agente RAG de portfólio com Gemini API e PostgreSQL.",
-    version="0.2.0",
+    version="0.3.0",
 )
+app.state.limiter = limiter
+
+
+@app.exception_handler(RateLimitExceeded)
+def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    return JSONResponse(
+        status_code=429,
+        content={"detail": BOT_CANCEL_MESSAGE, "chat_cancelled": True},
+    )
+
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allow_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["*"],
+    allow_headers=["Content-Type"],
 )
 
 
@@ -35,6 +67,8 @@ class AskRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=1000)
     top_k: int = Field(default=3, ge=1, le=10)
     history: list[HistoryMessage] = Field(default_factory=list, max_length=6)
+    # Campo honeypot: usuários reais nunca preenchem; bots que preenchem tudo são bloqueados.
+    website: str | None = Field(default=None, max_length=200)
 
 
 class SourceInfo(BaseModel):
@@ -65,19 +99,34 @@ def health_check() -> HealthResponse:
 
 
 @app.post("/ask", response_model=AskResponse)
-def ask(payload: AskRequest) -> AskResponse:
+@limiter.limit(RATE_LIMIT_ASK)
+async def ask(request: Request, payload: AskRequest) -> AskResponse | JSONResponse:
     """Responde perguntas sobre o perfil profissional usando RAG stateless."""
+    if payload.website:
+        return JSONResponse(
+            status_code=403,
+            content={"detail": BOT_CANCEL_MESSAGE, "chat_cancelled": True},
+        )
+
     history_dicts = [msg.model_dump() for msg in payload.history]
     try:
-        result = atlas.ask_question(
-            query=payload.question,
-            top_k=payload.top_k,
-            history=history_dicts,
+        result = await asyncio.wait_for(
+            asyncio.to_thread(
+                atlas.ask_question,
+                query=payload.question,
+                top_k=payload.top_k,
+                history=history_dicts,
+            ),
+            timeout=REQUEST_TIMEOUT_SECONDS,
         )
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(
+            status_code=504,
+            detail="Tempo limite de resposta excedido. Tente novamente em instantes.",
+        ) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Erro ao processar pergunta: {exc}") from exc
 
     return AskResponse(**result)
-
