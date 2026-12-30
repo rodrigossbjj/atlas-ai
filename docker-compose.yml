@@ -19,10 +19,13 @@ services:
 
   app:
     build: .
+    restart: unless-stopped
     env_file:
       - .env
     environment:
       DB_HOST: db
+    ports:
+      - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -31,4 +34,3 @@ services:
 
 volumes:
   postgres_data:
-
