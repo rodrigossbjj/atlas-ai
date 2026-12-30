@@ -21,7 +21,7 @@ class Generator:
         resolved_timeout = (
             timeout_ms
             if timeout_ms is not None
-            else int(float(os.getenv("REQUEST_TIMEOUT_SECONDS", "30")) * 1000)
+            else int(float(os.getenv("REQUEST_TIMEOUT_SECONDS", "60")) * 1000)
         )
         self._max_retries = (
             max_retries

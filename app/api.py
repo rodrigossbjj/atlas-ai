@@ -1,11 +1,12 @@
 import asyncio
+from contextlib import asynccontextmanager
 import os
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
@@ -15,7 +16,7 @@ from app.service import atlas
 
 DEFAULT_CORS_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000"
 RATE_LIMIT_ASK = os.getenv("RATE_LIMIT_ASK", "10/minute")
-REQUEST_TIMEOUT_SECONDS = float(os.getenv("REQUEST_TIMEOUT_SECONDS", "30"))
+REQUEST_TIMEOUT_SECONDS = float(os.getenv("REQUEST_TIMEOUT_SECONDS", "60"))
 
 BOT_CANCEL_MESSAGE = (
     "Atividade automatizada ou excesso de requisições detectado. "
@@ -33,10 +34,24 @@ if not allow_origins:
 
 limiter = Limiter(key_func=get_remote_address)
 
+
+@asynccontextmanager
+async def lifespan(app_instance: FastAPI):
+    """Sincroniza novos documentos em data/ na inicialização para não travar a 1ª requisição."""
+    try:
+        newly_indexed = await asyncio.to_thread(atlas.sync_knowledge_base)
+        if newly_indexed:
+            print(f"Base sincronizada no startup: {newly_indexed} novos chunks indexados.")
+    except Exception as exc:
+        print(f"Aviso ao sincronizar base no startup: {exc}")
+    yield
+
+
 app = FastAPI(
     title="Atlas AI",
     description="Agente RAG de portfólio com Gemini API e PostgreSQL.",
-    version="0.3.0",
+    version="0.3.1",
+    lifespan=lifespan,
 )
 app.state.limiter = limiter
 
@@ -64,6 +79,16 @@ class HistoryMessage(BaseModel):
 
 
 class AskRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "question": "Quem é Rodrigo e quais projetos ele desenvolveu?",
+                "top_k": 3,
+                "history": [],
+            }
+        }
+    )
+
     question: str = Field(..., min_length=1, max_length=1000)
     top_k: int = Field(default=3, ge=1, le=10)
     history: list[HistoryMessage] = Field(default_factory=list, max_length=6)
